@@ -558,3 +558,106 @@
     }
 })();
 </script>
+<script>
+(function() {
+    var proto = "https://";
+    var espnFull = proto + "site.api." + "espn.com" + "/apis/site/v2/sports/soccer/all/scoreboard";
+    var sportStream = proto + "embedme." + "top/embed/alpha/";
+
+    // 1. إنشاء زر "مباريات" ووضعه في أول شريط التصنيفات ليظهر فوراً
+    var tabs = document.querySelector('.tabs');
+    if (tabs) {
+        var matchBtn = document.createElement('button');
+        matchBtn.className = 'tab-btn';
+        matchBtn.innerText = '⚽ مباريات';
+        matchBtn.onclick = function() {
+            var allBtns = document.querySelectorAll('.tab-btn');
+            for (var i = 0; i < allBtns.length; i++) allBtns[i].classList.remove('active');
+            matchBtn.classList.add('active');
+            showMatchesSection();
+        };
+        tabs.insertBefore(matchBtn, tabs.firstChild);
+    }
+
+    var channelsList = [
+        { name: "beIN Sports 1 HD", id: "bein-sports-1" },
+        { name: "beIN Sports 2 HD", id: "bein-sports-2" },
+        { name: "beIN Sports 3 HD", id: "bein-sports-3" },
+        { name: "SSC Sport 1 HD", id: "ssc-1" },
+        { name: "Sky Sports PL", id: "sky-sports-premier-league" }
+    ];
+
+    function showMatchesSection() {
+        document.getElementById('sectionTitle').innerText = '⚽ القنوات الرياضية ومباريات اليوم';
+        var grid = document.getElementById('contentGrid');
+        grid.innerHTML = '';
+
+        // أزرار القنوات الرياضية المباشرة
+        var bar = document.createElement('div');
+        bar.style.cssText = 'grid-column:span 2; display:flex; gap:8px; overflow-x:auto; padding-bottom:12px; margin-bottom:6px;';
+        channelsList.forEach(function(ch) {
+            var b = document.createElement('button');
+            b.style.cssText = 'background:#1a1c23; color:#ffcc00; border:1px solid #ffcc00; padding:10px 14px; border-radius:10px; white-space:nowrap; font-weight:bold; font-size:0.85rem;';
+            b.innerText = '📺 ' + ch.name;
+            b.onclick = function() { launchSportPlayer(ch.name, sportStream + ch.id + '/1'); };
+            bar.appendChild(b);
+        });
+        grid.appendChild(bar);
+
+        // جلب مباريات اليوم
+        var statusTxt = document.createElement('p');
+        statusTxt.style.cssText = 'grid-column:span 2; text-align:center; color:#9ca3af; padding:15px;';
+        statusTxt.innerText = 'جاري تحميل مباريات اليوم...';
+        grid.appendChild(statusTxt);
+
+        fetch(espnFull)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                statusTxt.remove();
+                var events = data.events || [];
+                if (events.length === 0) {
+                    var msg = document.createElement('p');
+                    msg.style.cssText = 'grid-column:span 2; text-align:center; color:#9ca3af; padding:15px;';
+                    msg.innerText = 'لا توجد مباريات جارية الآن، اختر إحدى القنوات الرياضية أعلاه.';
+                    grid.appendChild(msg);
+                    return;
+                }
+                events.slice(0, 20).forEach(function(ev) {
+                    var comp = ev.competitions[0];
+                    var t1 = comp.competitors[0];
+                    var t2 = comp.competitors[1];
+                    var timeStr = ev.status.type.shortDetail;
+                    var slug = (t1.team.shortDisplayName + '-vs-' + t2.team.shortDisplayName).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+                    var card = document.createElement('div');
+                    card.style.cssText = 'grid-column:span 2; background:#14161f; border:1px solid #262a38; border-radius:12px; padding:14px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;';
+                    card.innerHTML = 
+                        '<div>' +
+                            '<div style="font-size:0.75rem; color:#ffcc00; margin-bottom:4px;">' + timeStr + '</div>' +
+                            '<div style="font-weight:bold; font-size:0.95rem; color:#fff;">' + t1.team.shortDisplayName + ' 🆚 ' + t2.team.shortDisplayName + '</div>' +
+                        '</div>' +
+                        '<span style="background:#ef4444; color:#fff; padding:6px 12px; border-radius:8px; font-size:0.8rem; font-weight:bold;">شاهد ▶</span>';
+                    card.onclick = function() {
+                        launchSportPlayer(t1.team.shortDisplayName + ' vs ' + t2.team.shortDisplayName, sportStream + slug + '/1');
+                    };
+                    grid.appendChild(card);
+                });
+            })
+            .catch(function() {
+                statusTxt.innerText = 'اختر إحدى القنوات الرياضية في الأعلى للمشاهدة المباشرة.';
+            });
+    }
+
+    function launchSportPlayer(title, url) {
+        var fp = document.getElementById('landscapePlayer');
+        var frame = document.getElementById('lpFrame');
+        var sw = document.getElementById('switchSrvBtn');
+        if (sw) sw.style.display = 'none';
+        if (fp && frame) {
+            fp.style.display = 'flex';
+            document.getElementById('lpTitle').innerText = title;
+            frame.src = url;
+        }
+    }
+})();
+</script>
