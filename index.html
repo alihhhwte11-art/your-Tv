@@ -312,3 +312,105 @@
     renderChannels();
 })();
 </script>
+<script>
+(function() {
+    var h = "https://";
+    // استخدام قاعدة بيانات مفتوحة للأفلام والمسلسلات (TVMaze للمسلسلات مجاني بدون مفتاح API)
+    var tvApi = h + "https://tvmaze.com";
+    var embedBase = h + "vidsrc.xyz/embed";
+
+    var header = document.querySelector('header');
+    if (header) {
+        var libBtn = document.createElement('button');
+        libBtn.className = 'add-btn';
+        libBtn.style.cssText = 'background:#ffcc00; color:#000; border:none; margin-right:6px;';
+        libBtn.innerText = '🎬 مكتبة المسلسلات';
+        libBtn.onclick = openLibrary;
+        header.appendChild(libBtn);
+    }
+
+    // إنشاء شاشة المكتبة التلقائية
+    var libView = document.createElement('div');
+    libView.id = 'autoLibView';
+    libView.style.cssText = 'display:none; position:fixed; inset:0; background:#0f1014; z-index:300; overflow-y:auto; padding:15px;';
+    libView.innerHTML = 
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">' +
+            '<h3 style="color:#ffcc00;">مكتبة المسلسلات التلقائية</h3>' +
+            '<button onclick="document.getElementById(\'autoLibView\').style.display=\'none\'" style="background:#ef4444; color:#fff; border:none; padding:6px 12px; border-radius:8px; font-weight:bold;">إغلاق ✖</button>' +
+        '</div>' +
+        '<input type="text" id="libSearch" placeholder="اكتب اسم أي مسلسل بالإنجليزية (مثال: Breaking Bad, Batman)..." style="width:100%; padding:12px; border-radius:10px; border:1px solid #333; background:#1a1c23; color:#fff; margin-bottom:15px;">' +
+        '<div id="libPlayerBox" style="display:none; margin-bottom:15px; background:#000; border-radius:10px; overflow:hidden;">' +
+            '<iframe id="embedFrame" style="width:100%; aspect-ratio:16/9; border:none;" allowfullscreen></iframe>' +
+            '<div id="libEpisodes" style="padding:10px; background:#1a1c23; display:flex; gap:8px; overflow-x:auto;"></div>' +
+        '</div>' +
+        '<div id="libGrid" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:12px;"></div>';
+    document.body.appendChild(libView);
+
+    var searchTimeout = null;
+    document.getElementById('libSearch').onkeyup = function() {
+        clearTimeout(searchTimeout);
+        var q = this.value.trim();
+        searchTimeout = setTimeout(function() {
+            fetchShows(q || "popular");
+        }, 500);
+    };
+
+    function openLibrary() {
+        libView.style.display = 'block';
+        if (document.getElementById('libGrid').innerHTML === '') {
+            fetchShows("action");
+        }
+    }
+
+    function fetchShows(query) {
+        var grid = document.getElementById('libGrid');
+        grid.innerHTML = '<p style="color:#9ca3af; grid-column:span 2; text-align:center;">جاري جلب المسلسلات من السيرفر...</p>';
+        fetch(tvApi + "/search/shows?q=" + encodeURIComponent(query))
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                grid.innerHTML = '';
+                data.forEach(function(item) {
+                    var show = item.show;
+                    var img = (show.image && show.image.medium) ? show.image.medium : '';
+                    var imdb = (show.externals && show.externals.imdb) ? show.externals.imdb : '';
+                    var card = document.createElement('div');
+                    card.style.cssText = 'background:#1a1c23; border-radius:10px; overflow:hidden; cursor:pointer; border:1px solid #262933;';
+                    card.innerHTML = 
+                        (img ? '<img src="' + img + '" style="width:100%; height:180px; object-fit:cover;">' : '<div style="height:180px; background:#262933; display:flex; align-items:center; justify-content:center;">🎬</div>') +
+                        '<div style="padding:10px; font-weight:bold; font-size:0.9rem; text-align:center;">' + show.name + '</div>';
+                    card.onclick = function() { loadShowEpisodes(show.id, imdb, show.name); };
+                    grid.appendChild(card);
+                });
+            });
+    }
+
+    function loadShowEpisodes(showId, imdbId, showName) {
+        var pBox = document.getElementById('libPlayerBox');
+        var epDiv = document.getElementById('libEpisodes');
+        var frame = document.getElementById('embedFrame');
+        pBox.style.display = 'block';
+        epDiv.innerHTML = '<span style="color:#ffcc00;">جاري تحميل الحلقات...</span>';
+        libView.scrollTo({ top: 0, behavior: 'smooth' });
+
+        fetch(tvApi + "/shows/" + showId + "/episodes")
+            .then(function(r) { return r.json(); })
+            .then(function(episodes) {
+                epDiv.innerHTML = '';
+                episodes.slice(0, 30).forEach(function(ep) {
+                    var btn = document.createElement('button');
+                    btn.innerText = 'S' + ep.season + ' E' + ep.number;
+                    btn.style.cssText = 'background:#262933; color:#fff; border:1px solid #ffcc00; padding:6px 12px; border-radius:6px; white-space:nowrap; font-weight:bold;';
+                    btn.onclick = function() {
+                        if (imdbId) {
+                            frame.src = embedBase + "/tv/" + imdbId + "/" + ep.season + "-" + ep.number;
+                        } else {
+                            alert("عذراً، هذا العمل غير متوفر حالياً في سيرفر التشغيل.");
+                        }
+                    };
+                    epDiv.appendChild(btn);
+                });
+                if (epDiv.firstChild) epDiv.firstChild.click();
+            });
+    }
+})();
+</script>
