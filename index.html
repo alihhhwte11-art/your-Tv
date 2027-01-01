@@ -209,3 +209,106 @@
     renderChannels();
 })();
 </script>
+<script>
+(function() {
+    var h = "https://";
+    var gStorage = "commondatastorage." + "googleapis.com";
+    var muxStream = "test-streams." + "mux.dev/x36xhzz/x36xhzz.m3u8";
+
+    // 1. إضافة زر تصنيف "مسلسلات" لشريط التصنيفات
+    var catsDiv = document.querySelector('.categories');
+    if (catsDiv) {
+        var seriesBtn = document.createElement('button');
+        seriesBtn.className = 'cat-btn';
+        seriesBtn.innerText = 'مسلسلات';
+        seriesBtn.onclick = function() { setCategory('مسلسلات', this); };
+        catsDiv.appendChild(seriesBtn);
+    }
+
+    // 2. إنشاء صندوق أزرار الحلقات تحت المشغل (يظهر فقط عند اختيار مسلسل)
+    var epBox = document.createElement('div');
+    epBox.id = 'episodesBar';
+    epBox.style.cssText = 'display:none; padding:12px 15px; background:#14151a; border-bottom:1px solid #262933; overflow-x:auto; white-space:nowrap; gap:8px;';
+    var playerWrap = document.querySelector('.player-wrapper');
+    if (playerWrap) playerWrap.appendChild(epBox);
+
+    // 3. قائمة شاملة (قنوات + أفلام + مسلسلات بحلقات)
+    var defaultContent = [
+        {
+            id: 1,
+            name: "بث مباشر HD",
+            category: "منوعات",
+            icon: "📡",
+            url: h + muxStream
+        },
+        {
+            id: 2,
+            name: "فيلم: مغامرة سريعة",
+            category: "أفلام",
+            icon: "🎬",
+            url: h + gStorage + "/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+        },
+        {
+            id: 3,
+            name: "فيلم: بيج باك باني",
+            category: "أفلام",
+            icon: "🍿",
+            url: h + gStorage + "/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+        },
+        {
+            id: 4,
+            name: "مسلسل تجريبي (3 حلقات)",
+            category: "مسلسلات",
+            icon: "📺",
+            episodes: [
+                { title: "الحلقة 1", url: h + gStorage + "/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" },
+                { title: "الحلقة 2", url: h + gStorage + "/gtv-videos-bucket/sample/ForBiggerEscapes.mp4" },
+                { title: "الحلقة 3", url: h + gStorage + "/gtv-videos-bucket/sample/BigBuckBunny.mp4" }
+            ]
+        }
+    ];
+
+    // استرجاع القنوات المحفوظة أو استخدام القائمة الافتراضية
+    var savedList = localStorage.getItem('mytv_full_v1');
+    channels = savedList ? JSON.parse(savedList) : defaultContent;
+
+    // 4. تعديل دالة التشغيل لتدعم الحلقات
+    var basePlay = playStream;
+    playStream = function(item) {
+        if (item.episodes && item.episodes.length > 0) {
+            epBox.style.display = 'flex';
+            epBox.innerHTML = '';
+            item.episodes.forEach(function(ep, idx) {
+                var btn = document.createElement('button');
+                btn.innerText = ep.title;
+                btn.style.cssText = 'background:#262933; color:#fff; border:1px solid #ffcc00; padding:6px 14px; border-radius:8px; cursor:pointer; font-weight:bold; flex-shrink:0;';
+                btn.onclick = function() {
+                    var allBtns = epBox.querySelectorAll('button');
+                    for (var j = 0; j < allBtns.length; j++) {
+                        allBtns[j].style.background = '#262933';
+                        allBtns[j].style.color = '#fff';
+                    }
+                    btn.style.background = '#ffcc00';
+                    btn.style.color = '#000';
+                    basePlay({ id: item.id, name: item.name + " - " + ep.title, url: ep.url });
+                };
+                epBox.appendChild(btn);
+            });
+            // تشغيل الحلقة الأولى تلقائياً
+            epBox.querySelector('button').click();
+        } else {
+            epBox.style.display = 'none';
+            basePlay(item);
+        }
+    };
+
+    // 5. حفظ أي رابط يضيفه المستخدم
+    var baseAdd = addChannel;
+    addChannel = function() {
+        baseAdd();
+        localStorage.setItem('mytv_full_v1', JSON.stringify(channels));
+    };
+
+    renderChannels();
+})();
+</script>
