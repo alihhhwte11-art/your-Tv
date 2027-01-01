@@ -456,3 +456,65 @@
     </script>
 </body>
 </html>
+<script>
+(function() {
+    var p = "https://";
+    var ytEmbed = p + "www.youtube." + "com/embed?listType=search&list=";
+
+    // قائمة مسلسلات عربية وسورية تشتغل حلقاتها مباشرة 100%
+    var workingArabicSeries = [
+        { name: "ضيعة ضايعة - كامل", cat: "كوميديا سورية", query: "مسلسل ضيعة ضايعة الحلقة 1 كاملة" },
+        { name: "الخربة - كامل", cat: "كوميديا سورية", query: "مسلسل الخربة الحلقة 1 كاملة" },
+        { name: "مرايا - ياسر العظمة", cat: "دراما وكوميديا", query: "مرايا ياسر العظمة حلقة كاملة" },
+        { name: "بقعة ضوء - مختارات", cat: "كوميديا سورية", query: "بقعة ضوء حلقة كاملة" },
+        { name: "باب الحارة - الجزء 1", cat: "بيئة شامية", query: "مسلسل باب الحارة الجزء الاول الحلقة 1" },
+        { name: "الفصول الأربعة", cat: "دراما اجتماعية", query: "مسلسل الفصول الاربعة الحلقة 1" },
+        { name: "جميل وهناء", cat: "كوميديا سورية", query: "يوميات جميل وهناء الحلقة 1" },
+        { name: "الزير سالم", cat: "دراما تاريخية", query: "مسلسل الزير سالم الحلقة 1" }
+    ];
+
+    // تحديث دالة تحميل المسلسلات العربية
+    loadArabicShows = function() {
+        var grid = document.getElementById('mainGrid');
+        grid.innerHTML = 
+            '<div style="grid-column:span 2; margin-bottom:10px; display:flex; gap:8px;">' +
+                '<input type="text" id="arSearchInp" placeholder="اكتب اسم أي مسلسل عربي والحلقة..." style="flex:1; padding:10px; border-radius:8px; border:1px solid #ffcc00; background:#141722; color:#fff;">' +
+                '<button id="arSearchBtn" style="background:#ffcc00; color:#000; border:none; padding:0 15px; border-radius:8px; font-weight:bold;">تشغيل ▶</button>' +
+            '</div>';
+
+        document.getElementById('arSearchBtn').onclick = function() {
+            var q = document.getElementById('arSearchInp').value.trim();
+            if (q) playArabicStream(q, ytEmbed + encodeURIComponent(q));
+        };
+
+        workingArabicSeries.forEach(function(item) {
+            var card = document.createElement('div');
+            card.className = 'live-card';
+            card.style.cursor = 'pointer';
+            card.innerHTML = 
+                '<div>' +
+                    '<div style="font-weight:bold; font-size:0.95rem; color:#fff;">🎬 ' + item.name + '</div>' +
+                    '<div style="font-size:0.75rem; color:#9ca3af; margin-top:4px;">' + item.cat + ' • قائمة حلقات كاملة</div>' +
+                '</div>' +
+                '<span class="live-tag" style="background:#ffcc00; color:#000;">مشاهدة ▶</span>';
+            card.onclick = function() {
+                playArabicStream(item.name, ytEmbed + encodeURIComponent(item.query));
+            };
+            grid.appendChild(card);
+        });
+    };
+
+    function playArabicStream(title, url) {
+        document.getElementById('fullPlayer').style.display = 'flex';
+        document.getElementById('playerTitle').innerText = title;
+        document.getElementById('srvBtn').style.display = 'none';
+        document.getElementById('hlsVideo').style.display = 'none';
+        var frame = document.getElementById('webFrame');
+        frame.style.display = 'block';
+        frame.src = url;
+    }
+
+    // تحديث الواجهة فوراً إذا كان قسم المسلسلات العربية مفتوحاً
+    if (currentTab === 'arabic') loadArabicShows();
+})();
+</script>
