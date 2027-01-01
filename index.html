@@ -289,3 +289,147 @@
     </script>
 </body>
 </html>
+<script>
+(function() {
+    var proto = "https://";
+    // سيرفرات تشغيل حديثة وشغالة (بديلة عن السيرفر المتوقف)
+    var servers = [
+        { name: "سيرفر 1 (سريع)", url: proto + "vidsrc." + "cc/v2/embed/tv/" },
+        { name: "سيرفر 2 (احتياطي)", url: proto + "vidsrc." + "me/embed/tv?imdb=" },
+        { name: "سيرفر 3 (ترجمة)", url: proto + "multiembed." + "mov/?video_id=" }
+    ];
+    var currentServerIdx = 0;
+
+    // 1. إنشاء صفحة تفاصيل العمل (تظهر عند الضغط على البوستر)
+    var detailsPage = document.createElement('div');
+    detailsPage.id = 'detailsModal';
+    detailsPage.style.cssText = 'display:none; position:fixed; inset:0; background:#0b0c10; z-index:400; overflow-y:auto; padding:18px;';
+    document.body.appendChild(detailsPage);
+
+    // 2. إنشاء مشغل العرض الكامل (يفتح بالعرض عند اختيار الحلقة)
+    var fullPlayer = document.createElement('div');
+    fullPlayer.id = 'landscapePlayer';
+    fullPlayer.style.cssText = 'display:none; position:fixed; inset:0; background:#000; z-index:500; flex-direction:column;';
+    fullPlayer.innerHTML = 
+        '<div style="background:#14161f; padding:10px 15px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #262933;">' +
+            '<span id="lpTitle" style="color:#ffcc00; font-weight:bold; font-size:0.9rem;"></span>' +
+            '<div style="display:flex; gap:8px;">' +
+                '<button id="switchSrvBtn" style="background:#262933; color:#ffcc00; border:1px solid #ffcc00; padding:5px 10px; border-radius:6px; font-size:0.8rem; font-weight:bold;">تبديل السيرفر 🔄</button>' +
+                '<button onclick="closeFullPlayer()" style="background:#ef4444; color:#fff; border:none; padding:5px 12px; border-radius:6px; font-weight:bold;">رجوع ✖</button>' +
+            '</div>' +
+        '</div>' +
+        '<iframe id="lpFrame" style="flex:1; width:100%; height:100%; border:none;" allowfullscreen allow="autoplay; fullscreen"></iframe>';
+    document.body.appendChild(fullPlayer);
+
+    var activeImdb = '';
+    var activeSeason = 1;
+    var activeEpisode = 1;
+
+    document.getElementById('switchSrvBtn').onclick = function() {
+        currentServerIdx = (currentServerIdx + 1) % servers.length;
+        this.innerText = servers[currentServerIdx].name + ' 🔄';
+        updateIframeSrc();
+    };
+
+    function updateIframeSrc() {
+        var frame = document.getElementById('lpFrame');
+        var srv = servers[currentServerIdx];
+        if (currentServerIdx === 0) {
+            frame.src = srv.url + activeImdb + '/' + activeSeason + '/' + activeEpisode;
+        } else if (currentServerIdx === 1) {
+            frame.src = srv.url + activeImdb + '&season=' + activeSeason + '&episode=' + activeEpisode;
+        } else {
+            frame.src = srv.url + activeImdb + '&s=' + activeSeason + '&e=' + activeEpisode;
+        }
+    }
+
+    window.closeFullPlayer = function() {
+        fullPlayer.style.display = 'none';
+        document.getElementById('lpFrame').src = '';
+    };
+
+    // 3. استبدال دالة فتح المسلسل لتعرض صفحة التفاصيل والحلقات أولاً
+    openShow = function(showId, imdbId, title) {
+        detailsPage.style.display = 'block';
+        detailsPage.innerHTML = '<p style="text-align:center; color:#ffcc00; padding:50px;">جاري تحميل التفاصيل والحلقات...</p>';
+
+        Promise.all([
+            fetch(apiHost + '/shows/' + showId).then(function(r) { return r.json(); }),
+            fetch(apiHost + '/shows/' + showId + '/episodes').then(function(r) { return r.json(); })
+        ]).then(function(results) {
+            var info = results[0];
+            var episodes = results[1];
+            var poster = (info.image && info.image.original) ? info.image.original : ((info.image && info.image.medium) ? info.image.medium : '');
+            var summary = info.summary ? info.summary.replace(/<[^>]*>?/gm, '') : 'لا يوجد وصف متاح.';
+            
+            // تجميع المواسم
+            var seasons = {};
+            episodes.forEach(function(ep) {
+                if (!seasons[ep.season]) seasons[ep.season] = [];
+                seasons[ep.season].push(ep);
+            });
+            var seasonKeys = Object.keys(seasons);
+
+            detailsPage.innerHTML = 
+                '<button onclick="document.getElementById(\'detailsModal\').style.display=\'none\'" style="background:#1f222d; color:#fff; border:1px solid #333; padding:8px 15px; border-radius:8px; margin-bottom:15px; font-weight:bold;">→ رجوع للقائمة</button>' +
+                '<div style="display:flex; gap:15px; margin-bottom:15px;">' +
+                    '<img src="' + poster + '" style="width:120px; border-radius:10px; aspect-ratio:2/3; object-fit:cover;">' +
+                    '<div>' +
+                        '<h2 style="color:#ffcc00; font-size:1.2rem; margin-bottom:6px;">' + info.name + '</h2>' +
+                        '<p style="color:#9ca3af; font-size:0.85rem; margin-bottom:8px;">عدد المواسم: ' + seasonKeys.length + ' • إجمالي الحلقات: ' + episodes.length + '</p>' +
+                        '<p style="color:#d1d5db; font-size:0.8rem; line-height:1.4; max-height:95px; overflow:hidden;">' + summary + '</p>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="margin-bottom:10px; font-weight:bold; color:#ffcc00;">اختر الموسم / الجزء:</div>' +
+                '<div id="detSeasons" style="display:flex; gap:8px; overflow-x:auto; padding-bottom:12px;"></div>' +
+                '<div style="margin-bottom:10px; font-weight:bold; color:#ffcc00;">اختر الحلقة للمشاهدة بالعرض:</div>' +
+                '<div id="detEpisodes" style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;"></div>';
+
+            var sContainer = document.getElementById('detSeasons');
+            var eContainer = document.getElementById('detEpisodes');
+
+            function showSeasonEps(sNum) {
+                eContainer.innerHTML = '';
+                seasons[sNum].forEach(function(ep) {
+                    var btn = document.createElement('button');
+                    btn.style.cssText = 'background:#1a1c23; color:#fff; border:1px solid #ffcc00; padding:12px 8px; border-radius:8px; font-weight:bold; font-size:0.85rem;';
+                    btn.innerText = 'الحلقة ' + ep.number;
+                    btn.onclick = function() {
+                        if (!imdbId) {
+                            alert('عذراً، هذا العمل غير مرتبط بسيرفر المشاهدة.');
+                            return;
+                        }
+                        activeImdb = imdbId;
+                        activeSeason = ep.season;
+                        activeEpisode = ep.number;
+                        document.getElementById('lpTitle').innerText = info.name + ' - م' + ep.season + ' ح' + ep.number;
+                        document.getElementById('switchSrvBtn').innerText = servers[currentServerIdx].name + ' 🔄';
+                        fullPlayer.style.display = 'flex';
+                        updateIframeSrc();
+                    };
+                    eContainer.appendChild(btn);
+                });
+            }
+
+            seasonKeys.forEach(function(sNum, i) {
+                var sb = document.createElement('button');
+                sb.style.cssText = 'background:' + (i === 0 ? '#ffcc00' : '#1a1c23') + '; color:' + (i === 0 ? '#000' : '#fff') + '; border:1px solid #ffcc00; padding:7px 14px; border-radius:8px; font-weight:bold; white-space:nowrap;';
+                sb.innerText = 'الموسم ' + sNum;
+                sb.onclick = function() {
+                    var all = sContainer.querySelectorAll('button');
+                    for (var k = 0; k < all.length; k++) {
+                        all[k].style.background = '#1a1c23';
+                        all[k].style.color = '#fff';
+                    }
+                    sb.style.background = '#ffcc00';
+                    sb.style.color = '#000';
+                    showSeasonEps(sNum);
+                };
+                sContainer.appendChild(sb);
+            });
+
+            if (seasonKeys.length > 0) showSeasonEps(seasonKeys[0]);
+        });
+    };
+})();
+</script>
