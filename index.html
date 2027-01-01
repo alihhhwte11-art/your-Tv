@@ -433,3 +433,12 @@
     };
 })();
 </script>
+<script>
+(function() {
+    var frame = document.getElementById('lpFrame');
+    if (frame) {
+        // منع فتح النوافذ المنبثقة والتبويبات الإعلانية مع السماح بتشغيل الفيديو
+        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-presentation');
+    }
+})();
+</script>
